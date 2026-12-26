@@ -1,0 +1,130 @@
+name: CI and release
+on:
+  push:
+    branches: ['**']
+    tags: ['v*.*.*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to build and publish (e.g. v2.0.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24, 26]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - name: Select exact source revision
+        run: |
+          ref=HEAD
+          if [[ -n "$RELEASE_TAG" ]]; then
+            [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+            ref="refs/tags/$RELEASE_TAG"
+          fi
+          mkdir source
+          git archive "$ref" | tar -x -C source
+          echo "SOURCE_SHA=$(git rev-parse "$ref^{commit}")" >> "$GITHUB_ENV"
+      - name: Install locked DSH fixtures on supported Node versions
+        if: matrix.node != 22
+        run: |
+          npm ci --prefix .github/integration --ignore-scripts --no-fund --no-audit
+          echo "DSH_INSTALL_DIR=$PWD/.github/integration" >> "$GITHUB_ENV"
+      - name: Syntax and tests
+        working-directory: source
+        run: |
+          for file in *.js test/*.js; do node --check "$file"; done
+          npm test
+      - name: Check distribution and checksum
+        run: |
+          node .github/pack.mjs source dist
+          cd dist
+          sha256sum --check SHA256SUMS
+          tar -xzf *.tgz
+          node --input-type=module -e 'import { apply } from "./package/index.js"; if (typeof apply !== "function") process.exit(1)'
+          echo "$SOURCE_SHA" > source-sha
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.node == 26 && env.RELEASE_TAG != ''
+        with:
+          name: distribution
+          path: |
+            dist/*.tgz
+            dist/SHA256SUMS
+            dist/source-sha
+          retention-days: 7
+
+  release:
+    needs: test
+    if: github.repository == 'jimmypury/dsh-reasoning-effort-autodetect' && (github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency: release-${{ inputs.tag || github.ref_name }}
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: distribution
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Verify tag and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check SHA256SUMS
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)" = "$(cat source-sha)"
+          if ! gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --verify-tag --title "DSH Reasoning Effort Autodetect $RELEASE_TAG" --generate-notes --notes 'Download the .tgz plugin and verify it with SHA256SUMS. 解压后在 DSH 插件管理器中选择 package 目录。' *.tgz SHA256SUMS
+          else
+            gh release download "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" -p SHA256SUMS -D existing
+            cmp SHA256SUMS existing/SHA256SUMS
+          fi
+      - name: Publish to GitHub Packages
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: |
+          echo '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' > .npmrc
+          spec="@jimmypury/dsh-reasoning-effort-autodetect@${RELEASE_TAG#v}"
+          if integrity=$(npm view "$spec" dist.integrity --registry=https://npm.pkg.github.com 2>/dev/null); then
+            test "$integrity" = "sha512-$(openssl dgst -sha512 -binary *.tgz | openssl base64 -A)"
+          else
+            npm publish ./*.tgz --ignore-scripts --registry=https://npm.pkg.github.com
+          fi
+          npm view "$spec" version --registry=https://npm.pkg.github.com
+      - name: Publish to npm when NPM_TOKEN is configured
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [[ -z "$NODE_AUTH_TOKEN" ]]; then
+            echo '::notice::npmjs.org skipped because NPM_TOKEN is not configured.'
+            exit 0
+          fi
+          echo '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' > .npmrc
+          spec="@jimmypury/dsh-reasoning-effort-autodetect@${RELEASE_TAG#v}"
+          if integrity=$(npm view "$spec" dist.integrity --registry=https://registry.npmjs.org 2>/dev/null); then
+            test "$integrity" = "sha512-$(openssl dgst -sha512 -binary *.tgz | openssl base64 -A)"
+          else
+            npm publish ./*.tgz --access public --ignore-scripts --registry=https://registry.npmjs.org
+          fi
