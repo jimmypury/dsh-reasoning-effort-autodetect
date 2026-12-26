@@ -1,10 +1,18 @@
 # DSH 思考强度自动探测
 
+[![License](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](LICENSE)
+
 为 DeepSeek Harness（DSH）的第三方模型补全可选思考强度。插件按模型读取供应商声明的档位，缺失时再查询公共目录和本地规则。结果直接用于 DSH 原生模型选择器。
 
 ## 快速开始
 
 在 DSH `0.3.0-rc.4` 和 Node.js `26.15.1` 上测试。插件用于默认的 `llm-pi-ai` 适配器，无需额外安装 npm 依赖。启用后会自动保存档位，影响同一配置下的所有会话。
+
+将仓库克隆到本地，或下载并解压 GitHub 上的源码包。
+
+```sh
+git clone https://github.com/jimmypury/dsh-reasoning-effort-autodetect.git
+```
 
 1. 在 DSH 的「设置 → 模型」中配置供应商和模型。如有其他插件自动填写思考强度，请先关闭其自动填充功能。
 2. 打开「插件 → 添加插件」，选择包含 `package.json` 和 `cordis.patch.yml` 的项目根目录并启用。使用本地目录安装时，请保留该目录。
@@ -62,7 +70,6 @@ gateway/reasoner · 供应商 · high / max
 - 自动写入结果的来源、供应商标识、档位和地址摘要保存在 DSH 本地 JSON 存储。后续有更高优先级数据时可自动更新。同一地址缺少高优先级信息时保留上次更可靠的结果。手动设置和自动值完全相同时无法辨别意图。
 - 支持 OpenAI 兼容 `/models`、Anthropic `/v1/models` 和 Gemini 模型列表。使用配置的请求头和 `apiKeyEnv` 引用的凭据，不跟随重定向。仅查列表首屏，不接管 OAuth。明文 HTTP 地址会明文传输该供应商凭据。公共目录请求不携带模型名、供应商地址或密钥，成功缓存一小时。独立适配器及单独注册的供应商不在处理范围内。
 - 可识别 `reasoning_options` 的 `effort.values`、`supported_reasoning_levels` 和 `reasoning_efforts` 等。支持 `off`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`，`none` 映射到 `off`。网关别名和协议差异可能导致误匹配。插件只管理档位，不改协议兼容参数、输入模态或默认值。
-- 内置的 65 条模型规则提取自 [dsh-better-reasoning-effort 0.5.5](https://www.npmjs.com/package/dsh-better-reasoning-effort/v/0.5.5) 的模型知识库，版权归 HaoyueQin 所有，随包附带 MIT 许可证。无需安装该插件。
 
 ## 开发与验证
 
@@ -76,3 +83,9 @@ npm pack
 测试使用模拟响应和本地 HTTP 服务，无需生产 API 密钥。将 `DSH_INSTALL_DIR` 设为本机 `@deepseek-ai/dsh` 安装包的根目录即可运行两项集成测试，一项验证命令注册和 JSON 存储，另一项验证 pi-ai 适配器发送的实际参数。未设置时会跳过这两项。`npm pack` 生成的 `.tgz` 包由 Git 忽略。
 
 `index.js` 负责宿主事件、配置保存和命令。`detect.js` 读取供应商列表和公共目录。`resolve.js` 按优先级查找档位，使用 `knowledge.json` 中的离线规则。测试集中在 `test/plugin.test.js`。
+
+## 许可证与致谢
+
+本项目的原创部分采用 [MIT + No Capture 1.1（MITNC-1.1）](LICENSE) 源码公开许可，版权归 jimmypury 所有。该协议对特定主体设有限制，不属于 OSI 认可的开源许可。完整条款见 [LICENSE](LICENSE)，协议出处见 [The Shop](https://github.com/the-shop/mitnc/tree/v1.1)。
+
+内置的 65 条模型规则提取自 [dsh-better-reasoning-effort 0.5.5](https://www.npmjs.com/package/dsh-better-reasoning-effort/v/0.5.5) 的模型知识库，版权归 HaoyueQin 所有，保留原有的 [MIT 许可证](LICENSE.better-reasoning-effort)。无需安装该插件。
