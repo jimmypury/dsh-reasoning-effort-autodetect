@@ -97,22 +97,25 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)" = "$(cat source-sha)"
           if ! gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --verify-tag --title "DSH Reasoning Effort Autodetect $RELEASE_TAG" --generate-notes --notes 'Download the .tgz plugin and verify it with SHA256SUMS. 解压后在 DSH 插件管理器中选择 package 目录。' *.tgz SHA256SUMS
-          else
-            gh release download "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" -p SHA256SUMS -D existing
-            cmp SHA256SUMS existing/SHA256SUMS
           fi
+          gh release download "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" -p SHA256SUMS -p '*.tgz' -D existing
+          cmp SHA256SUMS existing/SHA256SUMS
+          (cd existing && sha256sum --check SHA256SUMS)
       - name: Publish to GitHub Packages
         env:
           NODE_AUTH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           echo '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' > .npmrc
           spec="@jimmypury/dsh-reasoning-effort-autodetect@${RELEASE_TAG#v}"
-          if integrity=$(npm view "$spec" dist.integrity --registry=https://npm.pkg.github.com 2>/dev/null); then
-            test "$integrity" = "sha512-$(openssl dgst -sha512 -binary *.tgz | openssl base64 -A)"
-          else
+          if ! npm view "$spec" version --registry=https://npm.pkg.github.com 2>/dev/null; then
             npm publish ./*.tgz --ignore-scripts --registry=https://npm.pkg.github.com
           fi
-          npm view "$spec" version --registry=https://npm.pkg.github.com
+          mkdir registry
+          npm pack "$spec" --ignore-scripts --registry=https://npm.pkg.github.com --pack-destination registry
+          (cd registry && sha256sum --check ../SHA256SUMS)
+          visibility=$(gh api "users/$GITHUB_REPOSITORY_OWNER/packages/npm/dsh-reasoning-effort-autodetect" --jq .visibility || echo unknown)
+          echo "::notice::GitHub Packages visibility: $visibility"
       - name: Publish to npm when NPM_TOKEN is configured
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

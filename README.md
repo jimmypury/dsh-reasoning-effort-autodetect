@@ -1,6 +1,9 @@
 # DSH 思考强度自动探测
 
 [![License](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+[![CI](https://github.com/jimmypury/dsh-reasoning-effort-autodetect/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jimmypury/dsh-reasoning-effort-autodetect/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/jimmypury/dsh-reasoning-effort-autodetect)](https://github.com/jimmypury/dsh-reasoning-effort-autodetect/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/jimmypury/dsh-reasoning-effort-autodetect/total)](https://github.com/jimmypury/dsh-reasoning-effort-autodetect/releases)
 
 为 DeepSeek Harness（DSH）的第三方模型补全可选思考强度。插件按模型读取供应商声明的档位，缺失时再查询公共目录和本地规则。结果直接用于 DSH 原生模型选择器。
 
@@ -8,7 +11,9 @@
 
 在 DSH `0.3.0-rc.4` 和 Node.js `26.15.1` 上测试。插件用于默认的 `llm-pi-ai` 适配器，无需额外安装 npm 依赖。启用后会自动保存档位，影响同一配置下的所有会话。
 
-将仓库克隆到本地，或下载并解压 GitHub 上的源码包。
+推荐从 [GitHub Releases](https://github.com/jimmypury/dsh-reasoning-effort-autodetect/releases/latest) 下载 `.tgz` 和 `SHA256SUMS`。将两者放在同一目录，执行 `sha256sum -c SHA256SUMS`。校验通过后解压，安装时选择其中的 `package` 目录。此方式无需配置 npm 登录。
+
+开发者可以直接克隆源码。本地开发包使用 `@local`，发布包使用 `@jimmypury`。两者注册同一插件，请只启用一份。
 
 ```sh
 git clone https://github.com/jimmypury/dsh-reasoning-effort-autodetect.git
@@ -83,6 +88,14 @@ npm pack
 测试使用模拟响应和本地 HTTP 服务，无需生产 API 密钥。将 `DSH_INSTALL_DIR` 设为本机 `@deepseek-ai/dsh` 安装包的根目录即可运行两项集成测试，一项验证命令注册和 JSON 存储，另一项验证 pi-ai 适配器发送的实际参数。未设置时会跳过这两项。`npm pack` 生成的 `.tgz` 包由 Git 忽略。
 
 `index.js` 负责宿主事件、配置保存和命令。`detect.js` 读取供应商列表和公共目录。`resolve.js` 按优先级查找档位，使用 `knowledge.json` 中的离线规则。测试集中在 `test/plugin.test.js`。
+
+## 自动构建和发布
+
+推送分支或提交 Pull Request 时，GitHub Actions 在 Node.js 22、24、26 上检查语法、测试并验证发布包。Node.js 22 仅运行独立测试。24 和 26 还会安装锁定的 DSH 测试依赖。运行 `node .github/pack.mjs` 可在本地 `dist/` 生成正式包及校验文件。
+
+维护者推送与插件版本匹配的 `v主版本.次版本.修订号` 标签后，测试通过的同一个包会上传到 GitHub Releases 和 GitHub Packages。GitHub Packages 使用 `@jimmypury/dsh-reasoning-effort-autodetect`，访问受 GitHub 包权限和 npm 注册表认证限制。配置仓库 Actions 密钥 `NPM_TOKEN` 后，流程还会向 npmjs.org 发布公开包。不要将令牌写入仓库。
+
+补发已有标签时，在 Actions 中选择 **CI and release → Run workflow**，使用 `main` 分支并填写已有标签。工作流从标签读取插件源码，检查版本并核验已有产物，避免覆盖不同内容的同版本包。
 
 ## 许可证与致谢
 
