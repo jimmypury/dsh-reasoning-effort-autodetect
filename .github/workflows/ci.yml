@@ -10,6 +10,10 @@ on:
         description: Existing release tag to build and publish (e.g. v2.0.0)
         required: true
         type: string
+      verify_only:
+        description: Only check public npm access without publishing
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -19,6 +23,7 @@ env:
 
 jobs:
   test:
+    if: ${{ !inputs.verify_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     strategy:
@@ -74,6 +79,8 @@ jobs:
 
   release:
     needs: test
+    outputs:
+      npm: ${{ steps.npm.outputs.verify }}
     if: github.repository == 'jimmypury/dsh-reasoning-effort-autodetect' && (github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -117,6 +124,7 @@ jobs:
           visibility=$(gh api "users/$GITHUB_REPOSITORY_OWNER/packages/npm/dsh-reasoning-effort-autodetect" --jq .visibility || echo unknown)
           echo "::notice::GitHub Packages visibility: $visibility"
       - name: Publish to npm when NPM_TOKEN is configured
+        id: npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
@@ -131,3 +139,32 @@ jobs:
           else
             npm publish ./*.tgz --access public --ignore-scripts --registry=https://registry.npmjs.org
           fi
+          echo 'verify=true' >> "$GITHUB_OUTPUT"
+
+  verify-npm:
+    needs: release
+    if: always() && !cancelled() && (inputs.verify_only || needs.release.outputs.npm == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Fetch from npm without credentials and compare with the release
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          spec="@jimmypury/dsh-reasoning-effort-autodetect@${RELEASE_TAG#v}"
+          for delay in 0 15 30 60 120; do
+            sleep "$delay"
+            if npm pack "$spec" --registry=https://registry.npmjs.org --ignore-scripts --prefer-online --fetch-retries=0; then break; fi
+          done
+          test -f "jimmypury-dsh-reasoning-effort-autodetect-${RELEASE_TAG#v}.tgz"
+      - name: Compare the npm archive with GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" -p SHA256SUMS
+          sha256sum --check SHA256SUMS
