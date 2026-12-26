@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing release tag to build and publish (e.g. v2.0.0)
+        description: Existing release tag to build and publish (e.g. v2.0.1)
         required: true
         type: string
       verify_only:
@@ -79,8 +79,6 @@ jobs:
 
   release:
     needs: test
-    outputs:
-      npm: ${{ steps.npm.outputs.verify }}
     if: github.repository == 'jimmypury/dsh-reasoning-effort-autodetect' && (github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -123,27 +121,41 @@ jobs:
           (cd registry && sha256sum --check ../SHA256SUMS)
           visibility=$(gh api "users/$GITHUB_REPOSITORY_OWNER/packages/npm/dsh-reasoning-effort-autodetect" --jq .visibility || echo unknown)
           echo "::notice::GitHub Packages visibility: $visibility"
-      - name: Publish to npm when NPM_TOKEN is configured
-        id: npm
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+  publish-npm:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency: npm-${{ inputs.tag || github.ref_name }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: distribution
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Publish to npm with GitHub OIDC and provenance
         run: |
-          if [[ -z "$NODE_AUTH_TOKEN" ]]; then
-            echo '::notice::npmjs.org skipped because NPM_TOKEN is not configured.'
-            exit 0
-          fi
-          echo '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' > .npmrc
+          sha256sum --check SHA256SUMS
+          npm_version=$(npm --version)
+          echo "npm $npm_version"
+          test "$(printf '%s\n' 11.5.1 "$npm_version" | sort -V | head -1)" = 11.5.1
           spec="@jimmypury/dsh-reasoning-effort-autodetect@${RELEASE_TAG#v}"
           if integrity=$(npm view "$spec" dist.integrity --registry=https://registry.npmjs.org 2>/dev/null); then
             test "$integrity" = "sha512-$(openssl dgst -sha512 -binary *.tgz | openssl base64 -A)"
           else
-            npm publish ./*.tgz --access public --ignore-scripts --registry=https://registry.npmjs.org
+            # An attestation must name the commit that produced the archive.
+            test "$GITHUB_SHA" = "$(cat source-sha)" || { echo '::error::Re-run the original tag workflow to publish this commit.'; exit 1; }
+            test -n "$ACTIONS_ID_TOKEN_REQUEST_URL"
+            npm publish ./*.tgz --access public --provenance --ignore-scripts --registry=https://registry.npmjs.org
           fi
-          echo 'verify=true' >> "$GITHUB_OUTPUT"
 
   verify-npm:
-    needs: release
-    if: always() && !cancelled() && (inputs.verify_only || needs.release.outputs.npm == 'true')
+    needs: publish-npm
+    if: always() && !cancelled() && (inputs.verify_only || needs.publish-npm.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

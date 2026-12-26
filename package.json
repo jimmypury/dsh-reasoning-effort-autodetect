@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-reasoning-effort-autodetect",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "DeepSeek Harness plugin that detects per-model reasoning effort levels from provider APIs, models.dev and bundled rules.",
   "license": "SEE LICENSE IN LICENSE",
   "repository": { "type": "git", "url": "git+https://github.com/jimmypury/dsh-reasoning-effort-autodetect.git" },

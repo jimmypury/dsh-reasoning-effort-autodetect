@@ -21,12 +21,12 @@
 dsh plugin --profile web add @jimmypury/dsh-reasoning-effort-autodetect
 ```
 
-若要固定安装 2.0.0，可在包名末尾加上 `@2.0.0`。如果插件列表没有刷新，请重启 DSH Web 并刷新网页。
+若要固定安装 2.0.1，可在包名末尾加上 `@2.0.1`。如果插件列表没有刷新，请重启 DSH Web 并刷新网页。
 
-如果 npm 索引暂时返回 `E404`，可以直接使用官方注册表的 2.0.0 压缩包地址。
+如果 npm 索引暂时返回 `E404`，可以直接使用官方注册表的 2.0.1 压缩包地址。
 
 ```sh
-dsh plugin --profile web add https://registry.npmjs.org/@jimmypury/dsh-reasoning-effort-autodetect/-/dsh-reasoning-effort-autodetect-2.0.0.tgz
+dsh plugin --profile web add https://registry.npmjs.org/@jimmypury/dsh-reasoning-effort-autodetect/-/dsh-reasoning-effort-autodetect-2.0.1.tgz
 ```
 
 ### 从文件或源码安装
@@ -116,9 +116,9 @@ npm pack
 
 推送分支或提交 Pull Request 时，GitHub Actions 在 Node.js 22、24、26 上检查语法、测试并验证发布包。Node.js 22 仅运行独立测试。24 和 26 还会安装锁定的 DSH 测试依赖。运行 `node .github/pack.mjs` 可在本地 `dist/` 生成正式包及校验文件。
 
-维护者推送与插件版本匹配的 `v主版本.次版本.修订号` 标签后，测试通过的同一个包会上传到 GitHub Releases 和 GitHub Packages。GitHub Packages 使用 `@jimmypury/dsh-reasoning-effort-autodetect`，访问受 GitHub 包权限和 npm 注册表认证限制。配置仓库 Actions 密钥 `NPM_TOKEN` 后，流程还会向 npmjs.org 发布公开包。不要将令牌写入仓库。
+维护者推送与插件版本匹配的 `v主版本.次版本.修订号` 标签后，测试通过的同一个包会上传到 GitHub Releases、GitHub Packages 和 npmjs.org。GitHub Packages 使用 GitHub 自动提供的凭据。从 2.0.1 起，npm 发布由独立的 GitHub Actions 作业通过 [OIDC 可信发布](https://docs.npmjs.com/trusted-publishers/) 完成，并生成来源证明。该作业无需配置长期 npm 令牌。npm 端的可信发布者绑定到 `jimmypury/dsh-reasoning-effort-autodetect` 仓库的 `ci.yml` 工作流。
 
-补发已有标签时，在 Actions 中选择 **CI and release → Run workflow**，使用 `main` 分支并填写已有标签。工作流从标签读取插件源码，检查版本并核验已有产物，避免覆盖不同内容的同版本包。
+发布失败时，优先重跑原标签对应的 Actions 任务。手动运行 **CI and release → Run workflow** 时，可填写已有标签并勾选 `verify_only`，匿名下载并核对校验值。首次发布某个 npm 版本时，工作流提交必须与标签源码提交一致，以保证来源证明指向正确的提交。
 
 ## 许可证与致谢
 
