@@ -171,6 +171,14 @@ export function apply(ctx) {
     latest = { report: next.report, revision: section.revision }
   }
   function schedule() {
+    // DSH 0.3.0-rc.4 propagates its reload transaction through timers. Create
+    // the deferred job outside that async scope so settings.mutate can queue
+    // its own normal exclusive transaction after the reload completes.
+    const scope = ctx.get?.('hmr')?.executing
+    if (scope?.getStore?.() && typeof scope.exit === 'function') return scope.exit(startTimer)
+    startTimer()
+  }
+  function startTimer() {
     clearTimeout(timer)
     timer = setTimeout(() => {
       enqueue(() => {

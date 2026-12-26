@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { scan, apply } from '../index.js'
 import { matchKnowledge, resolve } from '../resolve.js'
 import { mkdtemp, rm, realpath } from 'node:fs/promises'
@@ -120,6 +121,22 @@ test('activation scans once, ignores self-writes, and rescans on external edits'
   dispose()
   await tick()
   assert.equal(requests.mock.callCount(), 2)
+})
+
+test('hot install schedules settings writes outside the inherited HMR transaction', { timeout: 5000 }, async t => {
+  const { ctx } = fixture([{ id: 'a' }])
+  const executing = new AsyncLocalStorage()
+  const saved = Promise.withResolvers()
+  ctx.get = key => key === 'hmr' ? { executing } : undefined
+  ctx.on = () => {}
+  ctx.commands = { register() {} }
+  ctx.effect = fn => t.after(fn())
+  ctx.settings.mutate = async () => saved.resolve(executing.getStore())
+  const unit = { loadAll: async () => ({}), setGlobal: async () => {}, close: async () => {} }
+  ctx.storage = { backend: { get: () => ({ kv: { open: async () => unit } }) } }
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ data: [{ id: 'a', ...model }] }))
+  executing.run(true, () => apply(ctx))
+  assert.equal(await saved.promise, undefined)
 })
 
 test('provider > public > knowledge > protocol, negatives terminate lookup', async () => {
