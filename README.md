@@ -1,6 +1,8 @@
 # DSH 思考强度自动探测
 
 [![License](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+[![npm version](https://img.shields.io/npm/v/@jimmypury/dsh-reasoning-effort-autodetect)](https://www.npmjs.com/package/@jimmypury/dsh-reasoning-effort-autodetect)
+[![npm downloads](https://img.shields.io/npm/dm/@jimmypury/dsh-reasoning-effort-autodetect)](https://www.npmjs.com/package/@jimmypury/dsh-reasoning-effort-autodetect)
 [![CI](https://github.com/jimmypury/dsh-reasoning-effort-autodetect/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jimmypury/dsh-reasoning-effort-autodetect/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/jimmypury/dsh-reasoning-effort-autodetect)](https://github.com/jimmypury/dsh-reasoning-effort-autodetect/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/jimmypury/dsh-reasoning-effort-autodetect/total)](https://github.com/jimmypury/dsh-reasoning-effort-autodetect/releases)
@@ -11,7 +13,25 @@
 
 在 DSH `0.3.0-rc.4` 和 Node.js `26.15.1` 上测试。插件用于默认的 `llm-pi-ai` 适配器，无需额外安装 npm 依赖。启用后会自动保存档位，影响同一配置下的所有会话。
 
-推荐从 [GitHub Releases](https://github.com/jimmypury/dsh-reasoning-effort-autodetect/releases/latest) 下载 `.tgz` 和 `SHA256SUMS`。将两者放在同一目录，执行 `sha256sum -c SHA256SUMS`。校验通过后解压，安装时选择其中的 `package` 目录。此方式无需配置 npm 登录。
+### 从 npm 安装
+
+使用 DSH Web 配置时，在终端执行以下命令。已启用 `@local` 本地开发版的用户请先停用它，避免注册同一插件两次。
+
+```sh
+dsh plugin --profile web add @jimmypury/dsh-reasoning-effort-autodetect
+```
+
+若要固定安装 2.0.0，可在包名末尾加上 `@2.0.0`。如果插件列表没有刷新，请重启 DSH Web 并刷新网页。
+
+如果 npm 索引暂时返回 `E404`，可以直接使用官方注册表的 2.0.0 压缩包地址。
+
+```sh
+dsh plugin --profile web add https://registry.npmjs.org/@jimmypury/dsh-reasoning-effort-autodetect/-/dsh-reasoning-effort-autodetect-2.0.0.tgz
+```
+
+### 从文件或源码安装
+
+也可以从 [GitHub Releases](https://github.com/jimmypury/dsh-reasoning-effort-autodetect/releases/latest) 下载 `.tgz` 和 `SHA256SUMS`。将两者放在同一目录，执行 `sha256sum -c SHA256SUMS`。校验通过后解压，安装时选择其中的 `package` 目录。此方式无需配置 npm 登录。
 
 开发者可以直接克隆源码。本地开发包使用 `@local`，发布包使用 `@jimmypury`。两者注册同一插件，请只启用一份。
 
@@ -19,10 +39,13 @@
 git clone https://github.com/jimmypury/dsh-reasoning-effort-autodetect.git
 ```
 
+打开「插件 → 添加插件」，选择包含 `package.json` 和 `cordis.patch.yml` 的目录并启用。使用本地目录安装时，请保留该目录。
+
+### 验证安装
+
 1. 在 DSH 的「设置 → 模型」中配置供应商和模型。如有其他插件自动填写思考强度，请先关闭其自动填充功能。
-2. 打开「插件 → 添加插件」，选择包含 `package.json` 和 `cordis.patch.yml` 的项目根目录并启用。使用本地目录安装时，请保留该目录。
-3. 在聊天输入框发送 `/efforts`。首次扫描可能需要数秒。确认模型的档位和来源，再重新打开模型选择器。
-4. 若看到「协议推断」，先核对供应商文档。只有发送该模型下方的确认命令才会写入推断值。
+2. 在聊天输入框发送 `/efforts`。首次扫描可能需要数秒。确认模型的档位和来源，再重新打开模型选择器。
+3. 若看到「协议推断」，先核对供应商文档。只有发送该模型下方的确认命令才会写入推断值。
 
 例如，某网关只为一个模型返回 `high` 和 `max`，另一个模型没有任何档位信息。查询结果可能如下，示例确认码无法用于你的会话。
 
