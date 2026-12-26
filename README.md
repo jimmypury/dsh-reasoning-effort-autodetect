@@ -1,6 +1,6 @@
 # DSH 思考强度自动探测
 
-[![License](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](LICENSE)
+[![License](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 
 为 DeepSeek Harness（DSH）的第三方模型补全可选思考强度。插件按模型读取供应商声明的档位，缺失时再查询公共目录和本地规则。结果直接用于 DSH 原生模型选择器。
 
@@ -86,6 +86,6 @@ npm pack
 
 ## 许可证与致谢
 
-本项目的原创部分采用 [MIT + No Capture 1.1（MITNC-1.1）](LICENSE) 源码公开许可，版权归 jimmypury 所有。该协议对特定主体设有限制，不属于 OSI 认可的开源许可。完整条款见 [LICENSE](LICENSE)，协议出处见 [The Shop](https://github.com/the-shop/mitnc/tree/v1.1)。
+本项目的原创部分采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE) 源码公开许可，版权归 jimmypury 所有。协议第 2 条明确排除 Anthropic, PBC、其关联方及条款定义的相关主体和系统，包括为其利益运行的 Claude 和 Claude Code。独立用户为自身的非 Anthropic 目的使用工具，适用第 2(c) 条。该协议不属于 OSI 认可的开源许可。完整条款见 [LICENSE](LICENSE)，原文来自 [The Shop 的 v1.0 版本](https://github.com/the-shop/mitnc/blob/v1.0/LICENSE)。
 
 内置的 65 条模型规则提取自 [dsh-better-reasoning-effort 0.5.5](https://www.npmjs.com/package/dsh-better-reasoning-effort/v/0.5.5) 的模型知识库，版权归 HaoyueQin 所有，保留原有的 [MIT 许可证](LICENSE.better-reasoning-effort)。无需安装该插件。
